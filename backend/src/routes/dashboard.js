@@ -9,9 +9,10 @@ const router = express.Router();
 function buildSummary(list, giList) {
   const total = list.length;
   const baru = list.filter((p) => p.status === 'Baru').length;
-  const belumSelesai = list.filter((p) => p.status !== 'Selesai').length;
+  const belumSelesai = list.filter((p) => p.status !== 'Selesai' && p.status !== 'Ditolak').length;
   const dalamPemeriksaan = list.filter((p) => p.status === 'Dalam Pemeriksaan').length;
   const selesai = list.filter((p) => p.status === 'Selesai').length;
+  const ditolak = list.filter((p) => p.status === 'Ditolak').length;
   const melewatiSla = list.filter((p) => isSlaOverdue(p)).length;
   const persentaseSelesai = total > 0 ? Number(((selesai / total) * 100).toFixed(1)) : 0;
 
@@ -52,6 +53,7 @@ function buildSummary(list, giList) {
       belum_selesai: belumSelesai,
       dalam_pemeriksaan: dalamPemeriksaan,
       selesai,
+      ditolak,
       melewati_sla: melewatiSla,
       persentase_selesai: persentaseSelesai,
     },

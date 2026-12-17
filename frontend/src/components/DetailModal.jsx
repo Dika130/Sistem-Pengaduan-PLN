@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Save } from 'lucide-react';
-import { formatWib, statusBadgeClass } from '../lib/format';
+import { formatWib, statusBadgeClass, formatSlaRemaining } from '../lib/format';
 
 const STATUS_OPTIONS = [
   'Baru',
@@ -23,7 +23,6 @@ export default function DetailModal({
   const [penyebab, setPenyebab] = useState('');
   const [tindakan, setTindakan] = useState('');
   const [pengujian, setPengujian] = useState('');
-  const [markComplete, setMarkComplete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,13 +30,16 @@ export default function DetailModal({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (detail) {
-      setStatus(detail.status === 'Selesai' ? 'Dalam Penanganan' : detail.status);
+      setStatus(
+        detail.status === 'Selesai' || detail.status === 'Ditolak'
+          ? 'Dalam Penanganan'
+          : detail.status
+      );
       setStatusNote('');
       setHasilPeriksa('');
       setPenyebab('');
       setTindakan('');
       setPengujian('');
-      setMarkComplete(false);
       setError('');
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
@@ -68,17 +70,17 @@ export default function DetailModal({
     try {
       await onAddPenanganan(detail.id, {
         teknisi_nama: actorName,
+        status,
         hasil_pemeriksaan: hasilPeriksa,
         dugaan_penyebab: penyebab,
         tindakan_penanganan: tindakan,
         hasil_pengujian_ulang: pengujian,
-        mark_complete: markComplete,
+        mark_complete: false,
       });
       setHasilPeriksa('');
       setPenyebab('');
       setTindakan('');
       setPengujian('');
-      setMarkComplete(false);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -107,6 +109,14 @@ export default function DetailModal({
               <div className="badge-group" style={{ marginTop: 6 }}>
                 <span className={statusBadgeClass(detail.status)}>{detail.status}</span>
                 {detail.is_overdue && <span className="badge badge-sla">Melewati SLA</span>}
+                {!detail.is_overdue &&
+                  detail.status !== 'Selesai' &&
+                  detail.status !== 'Ditolak' &&
+                  formatSlaRemaining(detail.sla_remaining_ms) && (
+                    <span className="badge badge-sla-ok">
+                      {formatSlaRemaining(detail.sla_remaining_ms)}
+                    </span>
+                  )}
               </div>
             </div>
             <button type="button" className="icon-btn" aria-label="Tutup dialog" onClick={onClose}>
@@ -146,13 +156,25 @@ export default function DetailModal({
                 <div className="info-label">Batas Waktu (SLA)</div>
                 <span>{formatWib(detail.sla_deadline)}</span>
               </div>
+              {(detail.teknisi_penanggung_jawab || detail.penanganan?.[0]?.teknisi_nama) && (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <div className="info-label">
+                    {detail.status === 'Selesai'
+                      ? 'Diselesaikan oleh Teknisi'
+                      : 'Teknisi Penanggung Jawab'}
+                  </div>
+                  <strong>
+                    {detail.teknisi_penanggung_jawab || detail.penanganan?.[0]?.teknisi_nama}
+                  </strong>
+                </div>
+              )}
               <div style={{ gridColumn: '1 / -1' }}>
                 <div className="info-label">Kronologi / Deskripsi Gangguan</div>
                 <p style={{ margin: '4px 0 0' }}>{detail.deskripsi}</p>
               </div>
             </div>
 
-            {detail.status !== 'Selesai' && (
+            {detail.status !== 'Selesai' && detail.status !== 'Ditolak' && (
               <>
                 <form onSubmit={handleStatusSave} className="card" style={{ padding: 14 }}>
                   <h4 style={{ margin: '0 0 10px', fontSize: '0.9rem' }}>Perbarui Status Proses</h4>
@@ -241,19 +263,9 @@ export default function DetailModal({
                       marginTop: 10,
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 10,
+                      justifyContent: 'flex-end',
                     }}
                   >
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem' }}>
-                      <input
-                        type="checkbox"
-                        checked={markComplete}
-                        onChange={(e) => setMarkComplete(e.target.checked)}
-                      />
-                      Sekaligus tandai pengaduan <strong>Selesai</strong>
-                    </label>
                     <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
                       <Save size={15} />
                       Simpan Penanganan

@@ -657,6 +657,24 @@ a:focus-visible {
   color: #fff;
 }
 
+.badge-sla-ok {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.badge-ditolak {
+  background: #475569;
+  color: #fff;
+}
+
+.teknisi-tag {
+  margin-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--pln-blue);
+}
+
 /* Notification List */
 .notif-list {
   display: flex;

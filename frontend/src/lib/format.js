@@ -14,6 +14,17 @@ export function formatWib(iso) {
   return `${dateTimeFmt.format(d)} WIB`;
 }
 
+export function formatSlaRemaining(ms) {
+  if (ms == null || ms <= 0) return null;
+  const totalMinutes = Math.ceil(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours >= 1) {
+    return `SLA ${hours}j ${minutes}m`;
+  }
+  return `SLA ${minutes}m`;
+}
+
 export function statusBadgeClass(status) {
   switch (status) {
     case 'Baru':
@@ -26,6 +37,8 @@ export function statusBadgeClass(status) {
       return 'badge badge-penanganan';
     case 'Selesai':
       return 'badge badge-selesai';
+    case 'Ditolak':
+      return 'badge badge-ditolak';
     default:
       return 'badge badge-menunggu';
   }

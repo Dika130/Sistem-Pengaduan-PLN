@@ -24,8 +24,33 @@ const gformSchema = z.object({
  * POST /api/webhook/gform
  * Menerima respons dari Google Apps Script (Google Form / Google Sheets).
  */
+function isDashOnly(val) {
+  const str = String(val ?? '').trim();
+  if (!str) return false;
+  return /^[-–—\s]+$/.test(str);
+}
+
 router.post('/gform', verifyWebhookSecret, async (req, res) => {
   try {
+    const rawBody = req.body || {};
+    const dashInvalid = [
+      'nama_pelapor',
+      'unit_pelapor',
+      'nama_gi',
+      'jenis_gangguan',
+      'deskripsi',
+      'kontak',
+      'lampiran_url',
+    ].filter((field) => isDashOnly(rawBody[field]));
+
+    if (dashInvalid.length > 0) {
+      return res.status(400).json({
+        error: "Pengaduan ditolak: isian tidak boleh hanya berisi tanda strip ('-').",
+        rejected: true,
+        invalid_fields: dashInvalid,
+      });
+    }
+
     const parsed = gformSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({

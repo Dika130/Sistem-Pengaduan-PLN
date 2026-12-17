@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Trash2 } from 'lucide-react';
-import { statusBadgeClass, formatWib } from '../lib/format';
+import { statusBadgeClass, formatWib, formatSlaRemaining } from '../lib/format';
 import Pagination from './Pagination';
 
 const PAGE_SIZE = 20;
@@ -76,6 +76,7 @@ export default function ComplaintTable({
             <option value="Dalam Penanganan">Dalam Penanganan</option>
             <option value="Melewati SLA">Melewati SLA</option>
             {!showChecklist && <option value="Selesai">Selesai</option>}
+            {!showChecklist && <option value="Ditolak">Ditolak (&gt; 7 Hari SLA)</option>}
           </select>
 
           <select
@@ -145,7 +146,28 @@ export default function ComplaintTable({
                     <div className="badge-group">
                       <span className={statusBadgeClass(item.status)}>{item.status}</span>
                       {item.is_overdue && <span className="badge badge-sla">Melewati SLA</span>}
+                      {!item.is_overdue &&
+                        item.status !== 'Selesai' &&
+                        item.status !== 'Ditolak' &&
+                        formatSlaRemaining(item.sla_remaining_ms) && (
+                          <span className="badge badge-sla-ok">
+                            {formatSlaRemaining(item.sla_remaining_ms)}
+                          </span>
+                        )}
                     </div>
+                    {['Menunggu Pemeriksaan', 'Dalam Pemeriksaan', 'Dalam Penanganan'].includes(
+                      item.status
+                    ) &&
+                      item.teknisi_penanggung_jawab && (
+                        <div className="teknisi-tag">
+                          Teknisi: {item.teknisi_penanggung_jawab}
+                        </div>
+                      )}
+                    {item.status === 'Selesai' && item.teknisi_penanggung_jawab && (
+                      <div className="teknisi-tag">
+                        Diselesaikan oleh: {item.teknisi_penanggung_jawab}
+                      </div>
+                    )}
                   </td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     {formatWib(item.created_at)}

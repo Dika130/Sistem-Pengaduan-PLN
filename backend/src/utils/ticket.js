@@ -12,9 +12,19 @@ function computeSlaDeadline(fromDate, slaHours = 24) {
 }
 
 function isSlaOverdue(pengaduan) {
-  if (!pengaduan || pengaduan.status === 'Selesai') return false;
+  if (!pengaduan || pengaduan.status === 'Selesai' || pengaduan.status === 'Ditolak') {
+    return false;
+  }
   if (!pengaduan.sla_deadline) return false;
   return new Date(pengaduan.sla_deadline).getTime() < Date.now();
+}
+
+function getSlaRemainingMs(pengaduan) {
+  if (!pengaduan || pengaduan.status === 'Selesai' || pengaduan.status === 'Ditolak') {
+    return null;
+  }
+  if (!pengaduan.sla_deadline) return null;
+  return new Date(pengaduan.sla_deadline).getTime() - Date.now();
 }
 
 function newId() {
@@ -25,5 +35,6 @@ module.exports = {
   generateTicketNumber,
   computeSlaDeadline,
   isSlaOverdue,
+  getSlaRemainingMs,
   newId,
 };

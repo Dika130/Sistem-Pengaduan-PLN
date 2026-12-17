@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { supabase, isSupabaseConfigured } = require('../config/supabase');
 const { isEdgeBridgeConfigured, callEdgeBridge } = require('../config/edgeBridge');
 const demoStore = require('../data/demoStore');
-const { isSlaOverdue, newId } = require('../utils/ticket');
+const { isSlaOverdue, getSlaRemainingMs, newId } = require('../utils/ticket');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -14,6 +14,7 @@ const VALID_STATUSES = [
   'Dalam Pemeriksaan',
   'Dalam Penanganan',
   'Selesai',
+  'Ditolak',
 ];
 
 const updateStatusSchema = z.object({
@@ -23,6 +24,7 @@ const updateStatusSchema = z.object({
 
 const penangananSchema = z.object({
   teknisi_nama: z.string().min(2, 'Nama teknisi wajib diisi'),
+  status: z.enum(VALID_STATUSES).optional(),
   hasil_pemeriksaan: z.string().optional().default(''),
   dugaan_penyebab: z.string().optional().default(''),
   tindakan_penanganan: z.string().optional().default(''),
@@ -43,7 +45,7 @@ router.get('/', async (req, res) => {
         .select('*, gardu_induk(id, nama_gi, lokasi)')
         .order('created_at', { ascending: false });
 
-      if (activeOnly === 'true') query = query.neq('status', 'Selesai');
+      if (activeOnly === 'true') query = query.not('status', 'in', '("Selesai","Ditolak")');
       if (status && status !== 'Semua') query = query.eq('status', status);
       if (giId && giId !== 'Semua') query = query.eq('gardu_induk_id', giId);
 
@@ -53,15 +55,27 @@ router.get('/', async (req, res) => {
         ...item,
         nama_gi: item.gardu_induk?.nama_gi || 'Tidak Diketahui',
         is_overdue: isSlaOverdue(item),
+        sla_remaining_ms: getSlaRemainingMs(item),
       }));
     } else if (isEdgeBridgeConfigured) {
       const state = await callEdgeBridge('get_all_state');
+      const latestTeknisiByPengaduan = new Map();
+      for (const pen of state.penanganan || []) {
+        if (!latestTeknisiByPengaduan.has(pen.pengaduan_id) && pen.teknisi_nama) {
+          latestTeknisiByPengaduan.set(pen.pengaduan_id, pen.teknisi_nama);
+        }
+      }
       rows = (state.pengaduan || []).map((item) => ({
         ...item,
+        teknisi_penanggung_jawab:
+          item.teknisi_penanggung_jawab || latestTeknisiByPengaduan.get(item.id) || null,
         nama_gi: item.gardu_induk?.nama_gi || 'Tidak Diketahui',
         is_overdue: isSlaOverdue(item),
+        sla_remaining_ms: getSlaRemainingMs(item),
       }));
-      if (activeOnly === 'true') rows = rows.filter((r) => r.status !== 'Selesai');
+      if (activeOnly === 'true') {
+        rows = rows.filter((r) => r.status !== 'Selesai' && r.status !== 'Ditolak');
+      }
       if (status && status !== 'Semua') {
         rows = status === 'Melewati SLA' ? rows.filter((r) => r.is_overdue) : rows.filter((r) => r.status === status);
       }
@@ -70,8 +84,11 @@ router.get('/', async (req, res) => {
       rows = demoStore.pengaduan.map((item) => ({
         ...demoStore.enrichPengaduan(item),
         is_overdue: isSlaOverdue(item),
+        sla_remaining_ms: getSlaRemainingMs(item),
       }));
-      if (activeOnly === 'true') rows = rows.filter((r) => r.status !== 'Selesai');
+      if (activeOnly === 'true') {
+        rows = rows.filter((r) => r.status !== 'Selesai' && r.status !== 'Ditolak');
+      }
       if (status && status !== 'Semua') {
         if (status === 'Melewati SLA') {
           rows = rows.filter((r) => r.is_overdue);
@@ -152,6 +169,7 @@ router.get('/:id', async (req, res) => {
           ...item,
           nama_gi: item.gardu_induk?.nama_gi || 'Tidak Diketahui',
           is_overdue: isSlaOverdue(item),
+          sla_remaining_ms: getSlaRemainingMs(item),
           penanganan: (state.penanganan || []).filter((p) => p.pengaduan_id === id),
           riwayat_status: (state.riwayat_status || []).filter((r) => r.pengaduan_id === id),
         },

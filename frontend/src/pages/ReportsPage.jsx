@@ -130,6 +130,7 @@ export default function ReportsPage({ garduIndukList, isAdmin, refreshKey, onDel
           <option value="Dalam Pemeriksaan">Dalam Pemeriksaan</option>
           <option value="Dalam Penanganan">Dalam Penanganan</option>
           <option value="Selesai">Selesai</option>
+          <option value="Ditolak">Ditolak (&gt; 7 Hari SLA)</option>
         </select>
       </div>
 
